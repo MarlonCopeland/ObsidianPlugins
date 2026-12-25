@@ -8,6 +8,7 @@ import { SettingsTab } from "./ui/SettingsTab";
 import { SetupModal } from "./ui/SetupModal";
 import { UnlockModal } from "./ui/UnlockModal";
 import { PasswordGenModal } from "./ui/PasswordGenModal";
+import { ImportCsvModal } from "./ui/ImportCsvModal";
 import { flushPendingClipboardClear, SecretModal } from "./ui/components";
 
 /** Delay before reacting to a change of the vault file, so bursts of sync writes collapse into one reload. */
@@ -76,6 +77,18 @@ export default class LoginVaultPlugin extends Plugin {
             callback: () => {
                 this.auth.lock();
                 new Notice("Login Vault locked");
+            },
+        });
+
+        this.addCommand({
+            id: "import-passwords-csv",
+            name: "Import passwords from CSV",
+            callback: async () => {
+                if (this.auth.isLocked()) {
+                    await this.openVaultView(); // prompts to unlock
+                    if (this.auth.isLocked()) return;
+                }
+                new ImportCsvModal(this.app, this).open();
             },
         });
 

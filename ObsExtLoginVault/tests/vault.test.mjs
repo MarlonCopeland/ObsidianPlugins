@@ -36,6 +36,7 @@ writeFileSync(
 export * from ${JSON.stringify(join(here, "../src/crypto.ts").replace(/\\/g, "/"))};
 export * from ${JSON.stringify(join(here, "../src/store.ts").replace(/\\/g, "/"))};
 export * from ${JSON.stringify(join(here, "../src/auth.ts").replace(/\\/g, "/"))};
+export * from ${JSON.stringify(join(here, "../src/csv-import.ts").replace(/\\/g, "/"))};
 export { TFile } from "obsidian";
 `
 );
@@ -50,7 +51,7 @@ await build({
     logLevel: "silent",
 });
 const lib = await import(pathToFileURL(out).href);
-const { merge, snapshot, deriveKey, generateSalt, encryptData, decryptData, CredentialStore, AuthManager, TFile } = lib;
+const { merge, snapshot, deriveKey, generateSalt, encryptData, decryptData, CredentialStore, AuthManager, TFile, parseLoginCsv, parseCSV, planImport, withTag, CsvImportError } = lib;
 
 // ── In-memory stand-in for the Obsidian vault (shared by "devices") ──────────
 
@@ -305,4 +306,89 @@ test("auto-lock: the deadline is checked against the clock, not just a timer", a
     } finally {
         Date.now = realNow;
     }
+});
+
+// ── CSV import (browser exports) ────────────────────────────────────────────
+
+test("csv: Chrome / Brave / Edge export (name,url,username,password,note)", () => {
+    const csv = [
+        "name,url,username,password,note",
+        "github.com,https://github.com/login,octo,pw-1,",
+        'example.org,https://www.example.org/,"me@x.com","pa,ss""word",my note',
+    ].join("\r\n");
+    const r = parseLoginCsv(csv);
+    assert.equal(r.format, "Chrome / Brave / Edge");
+    assert.equal(r.items.length, 2);
+    assert.deepEqual(r.items[0], { title: "github.com", username: "octo", password: "pw-1", url: "https://github.com/login" });
+    assert.equal(r.items[1].password, 'pa,ss"word');
+    assert.equal(r.items[1].notes, "my note");
+});
+
+test("csv: older Edge export without a note column, with a BOM", () => {
+    const r = parseLoginCsv("﻿name,url,username,password\nsite,https://site.io,u,p\n");
+    assert.equal(r.format, "Chrome / Brave / Edge");
+    assert.deepEqual(r.items.map((i) => i.title), ["site"]);
+});
+
+test("csv: Firefox export has no title, so the host is used", () => {
+    const csv = '"url","username","password","httpRealm","formSubmitURL","guid","timeCreated"\n' +
+        '"https://www.mozilla.org","fox","secret","","https://www.mozilla.org","{abc}","1"';
+    const r = parseLoginCsv(csv);
+    assert.equal(r.format, "Firefox");
+    assert.equal(r.items[0].title, "mozilla.org");
+    assert.equal(r.items[0].url, "https://www.mozilla.org");
+});
+
+test("csv: Safari export", () => {
+    const r = parseLoginCsv("Title,URL,Username,Password,Notes,OTPAuth\nApple,https://apple.com,a@b.c,pw,hi,\n");
+    assert.equal(r.format, "Safari");
+    assert.equal(r.items[0].notes, "hi");
+});
+
+test("csv: quoted newlines, semicolon delimiter, and blank lines", () => {
+    assert.deepEqual(parseCSV('a,b\n"line1\nline2",x\n\n'), [["a", "b"], ["line1\nline2", "x"]]);
+    const r = parseLoginCsv("name;url;username;password\nsite;https://s.io;u;p\n");
+    assert.equal(r.items.length, 1);
+});
+
+test("csv: rows without a password are skipped and repeats in the file are collapsed", () => {
+    const r = parseLoginCsv("name,url,username,password\na,https://a.com,u,\nb,https://b.com,u,p\nb,https://b.com,u,p\n");
+    assert.equal(r.items.length, 1);
+    assert.equal(r.skipped, 1);
+    assert.equal(r.duplicatesInFile, 1);
+});
+
+test("csv: a file without a password column is rejected with a clear error", () => {
+    assert.throws(() => parseLoginCsv("name,url\na,https://a.com\n"), CsvImportError);
+    assert.throws(() => parseLoginCsv(""), CsvImportError);
+});
+
+test("csv: Login Vault's own export round-trips, including values that start with - or =", async () => {
+    const { a } = await setupVault();
+    const key = a.auth.getSessionKey();
+    await a.store.addCredential({ title: "T", username: "-user", password: "=cmd|x", url: "https://t.com", notes: "n", tags: ["x", "y"] }, key);
+    const r = parseLoginCsv(a.store.exportCSV());
+    assert.equal(r.format, "Login Vault");
+    assert.deepEqual(r.items[0], { title: "T", username: "-user", password: "=cmd|x", url: "https://t.com", notes: "n", tags: ["x", "y"] });
+});
+
+test("csv: importLogins adds once, skips what is already there, and applies the tag", async () => {
+    const { a, b } = await setupVault();
+    const key = a.auth.getSessionKey();
+    const parsed = parseLoginCsv("name,url,username,password\nA,https://a.com,u,p1\nB,https://b.com,u,p2\n");
+
+    assert.deepEqual(await a.store.importLogins(withTag(parsed.items, "chrome"), key), { added: 2, duplicates: 0 });
+    assert.deepEqual(a.store.getAllCredentials().map((e) => e.tags[0]), ["chrome", "chrome"]);
+
+    assert.deepEqual(await a.store.importLogins(parsed.items, key), { added: 0, duplicates: 2 });
+    assert.equal(a.store.getAllCredentials().length, 2);
+
+    // Same site and user but a different password is kept, not overwritten.
+    const changed = parseLoginCsv("name,url,username,password\nA,https://a.com,u,NEW\n");
+    assert.deepEqual(await a.store.importLogins(changed.items, key), { added: 1, duplicates: 0 });
+    assert.equal(planImport(changed.items, a.store.getAllCredentials()).duplicates, 1);
+
+    // The other device receives the import.
+    await b.store.syncFromDisk(b.auth.getSessionKey());
+    assert.equal(b.store.getAllCredentials().length, 3);
 });

@@ -38,6 +38,8 @@ const SECTIONS: HelpSection[] = [
             "Export all credentials to CSV directly from this view, or as JSON/CSV from Settings → Export & Import.",
             "CSV and plaintext JSON exports are unencrypted — store the file somewhere secure and delete it when you're done.",
             "Import merges a previous JSON export back in, keeping the newer copy of any entry that exists in both.",
+            "To bring in passwords saved in your browser, export them from Chrome, Brave, Edge, Firefox or Safari (password manager → Export passwords), then use the upload button in the header, or Settings → Export & Import → Import CSV. You can review what was found before anything is added; logins already in the vault are skipped.",
+            "Delete the browser's CSV file as soon as you've imported it — it holds every password in plain text.",
         ],
     },
     {
