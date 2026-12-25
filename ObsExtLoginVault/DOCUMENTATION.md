@@ -221,9 +221,21 @@ Base64 conversion is chunked, so large vaults no longer overflow the call stack.
 | `changeMasterPassword(currentKey, newKey, newSalt)` | Merge, then re-key and write |
 | `exportJSON()` / `exportCSV()` | Plaintext exports (CSV cells starting `= + - @` are neutralised against formula injection) |
 | `importJSON(json, key)` | Validate and merge imported credentials |
+| `importLogins(items, key)` | Add logins parsed from a CSV in one save; skips ones already in the vault |
 | `listBackups()` / `backupNow()` / `restoreLatestBackup()` | Encrypted rolling backups |
 
 Raises `VaultKeyChangedError` (password changed elsewhere) and `VaultCorruptError`, and calls `onInvalidated` so the plugin can lock.
+
+### `src/csv-import.ts`
+Pure CSV parsing (no Obsidian APIs).
+| Function | Description |
+|---|---|
+| `parseCSV(text, delimiter)` | RFC 4180 parser: quoted fields, `""` escapes, embedded newlines, CRLF |
+| `parseLoginCsv(text)` | Strips a BOM, detects the delimiter (`,` `;` tab), maps columns by header name, returns `{ format, items, totalRows, skipped, duplicatesInFile }`; throws `CsvImportError` if there is no password column |
+| `planImport(items, existing)` | Splits items into new ones and already-present duplicates |
+| `withTag(items, tag)` | Adds a tag to every item |
+
+Duplicates are logins with the same site (host, or title when there is no URL), username and password. The same site and username with a *different* password is imported as a separate entry, so nothing is overwritten.
 
 ### `src/auth.ts`
 | Method | Description |
@@ -273,6 +285,11 @@ Raises `VaultKeyChangedError` (password changed elsewhere) and `VaultCorruptErro
 - Quick-reference instructions: adding/finding credentials, locking & unlocking, copying passwords, export/import, and what to do if you forget your password
 - Opened from the ❓ button on both the locked screen and the unlocked header
 
+### ImportCsvModal
+- Opened from the upload button in the vault header, Settings → Export & Import, or the "Import passwords from CSV" command
+- Step 1: choose a `.csv`; step 2: review the detected format and counts (new / already in vault / unusable rows), optionally set a tag (default `imported`), then confirm
+- Shows no passwords, warns that the file is plaintext, and closes (discarding the parsed data) if the vault locks
+
 ### UnlockModal
 - Shown when you open the vault (ribbon / command) or press Unlock
 - **Password mode:** Password input + "Unlock" button
@@ -314,7 +331,7 @@ Settings registered via `addSettingTab()`:
 - Set / change / remove this device's PIN (requires vault to be unlocked; cleared automatically if the master password changes)
 - Sync and backups: vault file status, Obsidian Sync guidance, back up now
 - Export: Plaintext JSON | CSV (both warn that they are unencrypted)
-- Import: JSON file (entries are validated)
+- Import: JSON file (entries are validated) | CSV (browser exports)
 - Reset vault (confirmation required)
 
 ---
@@ -335,6 +352,7 @@ Settings registered via `addSettingTab()`:
 | Export: Plaintext JSON / CSV | ✅ Implemented (with warning; CSV also available directly from the vault view) |
 | Encrypted export | ❌ Not implemented (planned) |
 | Import: JSON | ✅ Implemented |
+| Import: CSV from Chrome, Brave, Edge, Firefox, Safari | ✅ Implemented |
 | In-app help (❓ button) | ✅ Implemented |
 | Merge changes from other devices | ✅ Three-way merge, automatic reload |
 | Encrypted rolling backups + restore | ✅ Implemented |
@@ -382,7 +400,20 @@ title,username,password,url,notes,tags
 GitHub,johndoe,s3cr3t!,https://github.com,,dev|git
 ```
 
-### Import format
+### Import: CSV
+Columns are matched by header name, so column order doesn't matter.
+
+| Source | Header row |
+|---|---|
+| Chrome, Brave, Edge | `name,url,username,password,note` (`note` is absent in older versions) |
+| Firefox | `url,username,password,httpRealm,formSubmitURL,guid,…` (no title: the site name is used) |
+| Safari | `Title,URL,Username,Password,Notes,OTPAuth` |
+| Login Vault | `title,username,password,url,notes,tags` |
+| Other | Common names such as `login_uri`, `login_username`, `login_password`, `extra`, `folder` |
+
+Rows without a password are skipped. Login Vault's own export prefixes values starting with `= + - @` with `'`; importing a Login Vault CSV removes that prefix again.
+
+### Import format (JSON)
 Same as plaintext JSON export. Duplicate entries (matched by `id`) are skipped or updated based on `updatedAt` timestamp.
 
 ---
@@ -429,6 +460,9 @@ Enable the plugin in: **Settings → Community Plugins → Login Vault**
 ---
 
 ## Changelog
+
+### v1.3.0
+- **Added:** Import passwords from a CSV file, including those exported from Chrome, Brave, Edge, Firefox and Safari. The import dialog detects the format, shows what it found, skips logins already in the vault, and can tag imported entries. Available from the vault header, Settings → Export & Import, and the "Import passwords from CSV" command.
 
 ### v1.2.0 — 2026-11-05
 Security, sync-safety and UI fixes. **Update the plugin on all your devices**: v1.1 cannot unlock a file saved by v1.2 (the password hash it requires is gone).

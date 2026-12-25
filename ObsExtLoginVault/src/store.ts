@@ -13,6 +13,7 @@ import { App, normalizePath, TFile } from "obsidian";
 import type { CredentialEntry, VaultData } from "./types";
 import { decryptData, encryptData } from "./crypto";
 import { merge, sameSnapshot, snapshot, Snapshot } from "./merge";
+import { ImportItem, planImport } from "./csv-import";
 
 export const VAULT_FILE = "login-vault.enc";
 
@@ -344,6 +345,22 @@ export class CredentialStore {
                 }
             }
             return { added, skipped };
+        });
+    }
+
+    /**
+     * Adds logins read from a CSV file (see csv-import.ts) in a single save.
+     * Anything already in the vault (same site, username and password) is
+     * skipped, so importing the same file twice does nothing the second time.
+     */
+    async importLogins(items: ImportItem[], key: CryptoKey): Promise<{ added: number; duplicates: number }> {
+        return this.commit(key, (list) => {
+            const { fresh, duplicates } = planImport(items, list);
+            const now = Date.now();
+            for (const item of fresh) {
+                list.push({ ...item, id: this.generateId(), createdAt: now, updatedAt: now });
+            }
+            return { added: fresh.length, duplicates };
         });
     }
 

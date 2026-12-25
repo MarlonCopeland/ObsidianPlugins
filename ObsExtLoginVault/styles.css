@@ -555,6 +555,38 @@ body {
 .lv-help-list li + li { margin-top: 4px; }
 .lv-help-close { margin-top: 18px; }
 
+/* ══ IMPORT CSV MODAL ═════════════════════════════════════════════════════════ */
+.lv-import-lead { color: var(--lv-text); margin: 0 0 8px; }
+.lv-import-steps { color: var(--lv-text-muted); line-height: 1.6; padding-left: 20px; margin: 0 0 12px; }
+.lv-import-warning {
+  background: color-mix(in srgb, var(--lv-warn) 14%, transparent);
+  border: 1px solid var(--lv-warn);
+  border-radius: var(--lv-radius);
+  color: var(--lv-text);
+  padding: 10px 12px;
+  margin-bottom: 14px;
+}
+.lv-import-error {
+  background: var(--lv-danger-soft);
+  border: 1px solid var(--lv-danger);
+  border-radius: var(--lv-radius);
+  color: var(--lv-danger);
+  padding: 10px 12px;
+  margin-bottom: 14px;
+}
+.lv-import-file { display: block; width: 100%; margin-bottom: 16px; }
+.lv-import-summary {
+  background: var(--lv-bg-surface);
+  border: 1px solid var(--lv-border);
+  border-radius: var(--lv-radius);
+  padding: 8px 14px;
+  margin-bottom: 12px;
+}
+.lv-import-row { display: flex; justify-content: space-between; gap: 16px; padding: 4px 0; }
+.lv-import-label { color: var(--lv-text-muted); }
+.lv-import-value { color: var(--lv-text); font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.lv-import-sample { color: var(--lv-text-muted); margin: 0 0 12px; overflow-wrap: anywhere; }
+
 /* ══ REDUCED MOTION ═══════════════════════════════════════════════════════════ */
 @media (prefers-reduced-motion: reduce) {
   .lv-view *, .lv-view *::before, .lv-view *::after { transition: none !important; animation: none !important; }

@@ -1,6 +1,6 @@
 {
     "name": "login-vault",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "description": "Encrypted password manager Obsidian plugin",
     "main": "main.js",
     "scripts": {

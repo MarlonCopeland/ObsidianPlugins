@@ -9,6 +9,7 @@ import { UnlockModal } from "./UnlockModal";
 import { CredentialModal } from "./CredentialModal";
 import { CredentialDetailModal } from "./CredentialDetailModal";
 import { HelpModal } from "./HelpModal";
+import { ImportCsvModal } from "./ImportCsvModal";
 import { copyWithTimeout, createIconButton, downloadText } from "./components";
 
 export const VAULT_VIEW_TYPE = "login-vault-view";
@@ -97,6 +98,9 @@ export class VaultView extends ItemView {
         const helpBtn = createIconButton(actions, "help-circle", "Help");
         helpBtn.onclick = () => new HelpModal(this.app).open();
 
+        const importBtn = createIconButton(actions, "upload", "Import passwords from CSV");
+        importBtn.onclick = () => new ImportCsvModal(this.app, this.plugin).open();
+
         const exportBtn = createIconButton(actions, "download", "Export all to CSV");
         exportBtn.onclick = () => this.exportCSV();
 
@@ -166,7 +170,7 @@ export class VaultView extends ItemView {
             empty.createEl("p", {
                 text: this.searchQuery
                     ? "No credentials match your search"
-                    : "Start your vault. Add your first credential with the + button.",
+                    : "Start your vault. Add your first credential with the + button, or import a CSV exported from your browser.",
                 cls: "lv-empty-text",
             });
             return;

@@ -7,6 +7,7 @@ import { AuthManager, PIN_MAX_LENGTH, PIN_MIN_LENGTH } from "../auth";
 import type LoginVaultPlugin from "../main";
 import { checkStrength } from "../password-gen";
 import { downloadText, SECRET_INPUT_ATTRS } from "./components";
+import { ImportCsvModal } from "./ImportCsvModal";
 import { PasswordGenModal } from "./PasswordGenModal";
 import { ResetVaultModal } from "./ResetVaultModal";
 
@@ -286,6 +287,16 @@ export class SettingsTab extends PluginSettingTab {
                     if (this.plugin.auth.isLocked()) { new Notice("Vault must be unlocked"); return; }
                     new Notice("Warning: the CSV contains plaintext passwords. Store it securely and delete it afterwards.", 6000);
                     downloadText(this.plugin.store.exportCSV(), "login-vault-export.csv", "text/csv");
+                })
+            );
+
+        new Setting(containerEl)
+            .setName("Import from CSV or browser")
+            .setDesc("Import saved passwords exported from Chrome, Brave, Edge, Firefox or Safari, or any CSV with name, url, username and password columns. Entries already in the vault are skipped.")
+            .addButton((btn) =>
+                btn.setButtonText("Import CSV…").onClick(() => {
+                    if (this.plugin.auth.isLocked()) { new Notice("Vault must be unlocked"); return; }
+                    new ImportCsvModal(this.app, this.plugin).open();
                 })
             );
 
